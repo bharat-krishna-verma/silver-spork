@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CI/CD Dashboard - Pipeline Monitoring Tool</title>
+  <meta name="description" content="Modern CI/CD Dashboard for monitoring GitHub Actions, GitLab CI, and Jenkins pipelines">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    
+    * {
+      font-family: 'Inter', sans-serif;
+    }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="module">
+    import React from 'https://esm.sh/react@18.2.0';
+    import ReactDOM from 'https://esm.sh/react-dom@18.2.0/client';
+    import * as LucideReact from 'https://esm.sh/lucide-react@0.294.0';
+
+    const {
+      LayoutDashboard,
+      Plug,
+      GitBranch,
+      Settings,
+      User,
+      CheckCircle2,
+      XCircle,
+      Clock,
+      Terminal,
+      Activity,
+      TrendingUp,
+      PlayCircle
+    } = LucideReact;
+
+    const CICDDashboard = () => {
+      const pipelines = [
+        { id: 1, name: 'Backend-API', status: 'success', commit: 'a3f2c1d', time: '2m ago', duration: '3m 24s' },
+        { id: 2, name: 'Frontend-Web', status: 'success', commit: 'b7e9f4a', time: '5m ago', duration: '2m 18s' },
+        { id: 3, name: 'Mobile-App', status: 'failed', commit: 'c1d8e2b', time: '12m ago', duration: '4m 52s' },
+        { id: 4, name: 'Data-Pipeline', status: 'running', commit: 'd4a7b3c', time: '1m ago', duration: '1m 45s' },
+      ];
+
+      const logs = [
+        '✓ Installing dependencies...',
+        '✓ Running tests (142 passed)',
+        '✓ Building production bundle...',
+        '→ Deploying to AWS S3...',
+        '⚡ Invalidating CloudFront cache...',
+      ];
+
+      const navItems = [
+        { icon: LayoutDashboard, label: 'Dashboard', active: true },
+        { icon: Plug, label: 'Integrations', active: false },
+        { icon: GitBranch, label: 'Pipelines', active: false },
+        { icon: Settings, label: 'Settings', active: false },
+      ];
+
+      const getStatusColor = (status) => {
+        switch (status) {
+          case 'success': return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
+          case 'failed': return 'text-red-400 bg-red-500/10 border-red-500/30';
+          case 'running': return 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30';
+          default: return 'text-gray-400 bg-gray-500/10 border-gray-500/30';
+        }
+      };
+
+      const getStatusIcon = (status) => {
+        switch (status) {
+          case 'success': return React.createElement(CheckCircle2, { className: "w-4 h-4" });
+          case 'failed': return React.createElement(XCircle, { className: "w-4 h-4" });
+          case 'running': return React.createElement(PlayCircle, { className: "w-4 h-4" });
+          default: return React.createElement(Clock, { className: "w-4 h-4" });
+        }
+      };
+
+      return React.createElement('div', { className: "flex h-screen bg-slate-950 text-gray-100 font-sans" },
+        // Sidebar
+        React.createElement('aside', { className: "w-64 bg-slate-900 border-r border-slate-800 flex flex-col" },
+          // Logo
+          React.createElement('div', { className: "p-6 border-b border-slate-800" },
+            React.createElement('div', { className: "flex items-center gap-3" },
+              React.createElement('div', { className: "w-10 h-10 bg-gradient-to-br from-violet-500 to-purple-600 rounded-md flex items-center justify-center" },
+                React.createElement(Activity, { className: "w-6 h-6 text-white" })
+              ),
+              React.createElement('div', null,
+                React.createElement('h1', { className: "text-lg font-bold text-white" }, 'CI/CD Hub'),
+                React.createElement('p', { className: "text-xs text-gray-500" }, 'Pipeline Monitor')
+              )
+            )
+          ),
+          // Navigation
+          React.createElement('nav', { className: "flex-1 p-4 space-y-2" },
+            navItems.map((item, idx) =>
+              React.createElement('button', {
+                key: idx,
+                className: `w-full flex items-center gap-3 px-4 py-3 rounded-md transition-all ${
+                  item.active
+                    ? 'bg-violet-500/20 text-violet-400 border border-violet-500/30'
+                    : 'text-gray-400 hover:bg-slate-800 hover:text-gray-200'
+                }`
+              },
+                React.createElement(item.icon, { className: "w-5 h-5" }),
+                React.createElement('span', { className: "font-medium" }, item.label)
+              )
+            )
+          ),
+          // User Profile
+          React.createElement('div', { className: "p-4 border-t border-slate-800" },
+            React.createElement('div', { className: "flex items-center gap-3 p-3 rounded-md bg-slate-800/50 border border-slate-700" },
+              React.createElement('div', { className: "w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-md flex items-center justify-center" },
+                React.createElement(User, { className: "w-5 h-5 text-white" })
+              ),
+              React.createElement('div', { className: "flex-1 min-w-0" },
+                React.createElement('p', { className: "text-sm font-semibold text-white truncate" }, 'John Doe'),
+                React.createElement('p', { className: "text-xs text-gray-500 truncate" }, 'john@company.com')
+              )
+            )
+          )
+        ),
+        // Main Content
+        React.createElement('main', { className: "flex-1 overflow-auto" },
+          // Header
+          React.createElement('header', { className: "bg-slate-900 border-b border-slate-800 p-6" },
+            React.createElement('div', { className: "flex items-center justify-between" },
+              React.createElement('div', null,
+                React.createElement('h2', { className: "text-2xl font-bold text-white" }, 'System Overview'),
+                React.createElement('p', { className: "text-sm text-gray-500 mt-1" }, 'Real-time pipeline monitoring')
+              ),
+              React.createElement('div', { className: "flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded-md" },
+                React.createElement('div', { className: "w-2 h-2 bg-emerald-400 rounded-full animate-pulse" }),
+                React.createElement('span', { className: "text-sm font-semibold text-emerald-400" }, 'All Systems Operational')
+              )
+            )
+          ),
+          // Dashboard Grid
+          React.createElement('div', { className: "p-6 grid grid-cols-12 gap-4" },
+            // Widget 1: Pipeline Status
+            React.createElement('div', { className: "col-span-12 lg:col-span-6 bg-slate-900 border border-slate-800 rounded-md" },
+              React.createElement('div', { className: "p-4 border-b border-slate-800 flex items-center justify-between" },
+                React.createElement('h3', { className: "text-lg font-bold text-white flex items-center gap-2" },
+                  React.createElement(GitBranch, { className: "w-5 h-5 text-violet-400" }),
+                  'Recent Builds'
+                ),
+                React.createElement('span', { className: "text-xs text-gray-500 bg-slate-800 px-2 py-1 rounded" }, 'Last 4 runs')
+              ),
+              React.createElement('div', { className: "p-4 space-y-3" },
+                pipelines.map((pipeline) =>
+                  React.createElement('div', {
+                    key: pipeline.id,
+                    className: `p-4 rounded-md border ${getStatusColor(pipeline.status)} transition-all hover:scale-[1.02]`
+                  },
+                    React.createElement('div', { className: "flex items-center justify-between mb-2" },
+                      React.createElement('div', { className: "flex items-center gap-2" },
+                        getStatusIcon(pipeline.status),
+                        React.createElement('span', { className: "font-semibold" }, pipeline.name)
+                      ),
+                      React.createElement('span', { className: "text-xs opacity-75" }, pipeline.time)
+                    ),
+                    React.createElement('div', { className: "flex items-center gap-4 text-xs opacity-75" },
+                      React.createElement('span', { className: "font-mono" }, '#' + pipeline.commit),
+                      React.createElement('span', null, '•'),
+                      React.createElement('span', null, pipeline.duration)
+                    )
+                  )
+                )
+              )
+            ),
+            // Widget 2: Metrics
+            React.createElement('div', { className: "col-span-12 lg:col-span-3 bg-slate-900 border border-slate-800 rounded-md" },
+              React.createElement('div', { className: "p-4 border-b border-slate-800" },
+                React.createElement('h3', { className: "text-lg font-bold text-white flex items-center gap-2" },
+                  React.createElement(TrendingUp, { className: "w-5 h-5 text-emerald-400" }),
+                  'Metrics'
+                )
+              ),
+              React.createElement('div', { className: "p-6 space-y-6" },
+                React.createElement('div', { className: "text-center" },
+                  React.createElement('div', { className: "text-5xl font-bold text-emerald-400 mb-2" }, '94%'),
+                  React.createElement('div', { className: "text-sm text-gray-500 uppercase tracking-wide" }, 'Success Rate'),
+                  React.createElement('div', { className: "mt-4 h-2 bg-slate-800 rounded-full overflow-hidden" },
+                    React.createElement('div', { className: "h-full w-[94%] bg-gradient-to-r from-emerald-500 to-green-400 rounded-full" })
+                  )
+                ),
+                React.createElement('div', { className: "pt-6 border-t border-slate-800" },
+                  React.createElement('div', { className: "text-center" },
+                    React.createElement('div', { className: "text-3xl font-bold text-violet-400 mb-2" }, '3m 12s'),
+                    React.createElement('div', { className: "text-sm text-gray-500 uppercase tracking-wide" }, 'Avg Duration')
+                  )
+                )
+              )
+            ),
+            // Widget 3: Active Runs
+            React.createElement('div', { className: "col-span-12 lg:col-span-3 bg-slate-900 border border-slate-800 rounded-md" },
+              React.createElement('div', { className: "p-4 border-b border-slate-800" },
+                React.createElement('h3', { className: "text-lg font-bold text-white flex items-center gap-2" },
+                  React.createElement(PlayCircle, { className: "w-5 h-5 text-yellow-400" }),
+                  'Active Runs'
+                )
+              ),
+              React.createElement('div', { className: "p-4" },
+                React.createElement('div', { className: "p-4 rounded-md border border-yellow-500/30 bg-yellow-500/10" },
+                  React.createElement('div', { className: "flex items-center gap-2 mb-3" },
+                    React.createElement('div', { className: "w-3 h-3 bg-yellow-400 rounded-full animate-pulse" }),
+                    React.createElement('span', { className: "font-semibold text-yellow-400" }, 'In Progress')
+                  ),
+                  React.createElement('div', { className: "mb-4" },
+                    React.createElement('div', { className: "text-white font-bold mb-1" }, 'Deploy to AWS'),
+                    React.createElement('div', { className: "text-xs text-gray-400 font-mono" }, '#d4a7b3c')
+                  ),
+                  React.createElement('div', { className: "space-y-2" },
+                    React.createElement('div', { className: "flex justify-between text-xs text-gray-400" },
+                      React.createElement('span', null, 'Progress'),
+                      React.createElement('span', null, '67%')
+                    ),
+                    React.createElement('div', { className: "h-2 bg-slate-800 rounded-full overflow-hidden" },
+                      React.createElement('div', { className: "h-full w-[67%] bg-gradient-to-r from-yellow-500 to-orange-400 rounded-full animate-pulse" })
+                    )
+                  ),
+                  React.createElement('div', { className: "mt-4 pt-4 border-t border-yellow-500/20" },
+                    React.createElement('div', { className: "text-xs text-gray-400" },
+                      React.createElement('div', { className: "flex justify-between mb-1" },
+                        React.createElement('span', null, 'Started:'),
+                        React.createElement('span', { className: "text-gray-300" }, '1m 45s ago')
+                      ),
+                      React.createElement('div', { className: "flex justify-between" },
+                        React.createElement('span', null, 'Est. remaining:'),
+                        React.createElement('span', { className: "text-gray-300" }, '~1m 20s')
+                      )
+                    )
+                  )
+                )
+              )
+            ),
+            // Widget 4: Logs
+            React.createElement('div', { className: "col-span-12 lg:col-span-6 bg-slate-900 border border-slate-800 rounded-md" },
+              React.createElement('div', { className: "p-4 border-b border-slate-800 flex items-center justify-between" },
+                React.createElement('h3', { className: "text-lg font-bold text-white flex items-center gap-2" },
+                  React.createElement(Terminal, { className: "w-5 h-5 text-cyan-400" }),
+                  'Deployment Logs'
+                ),
+                React.createElement('span', { className: "text-xs text-gray-500 bg-slate-800 px-2 py-1 rounded font-mono" }, 'Deploy to AWS')
+              ),
+              React.createElement('div', { className: "p-4 bg-black/30 font-mono text-sm" },
+                logs.map((log, idx) =>
+                  React.createElement('div', {
+                    key: idx,
+                    className: `py-2 px-3 mb-1 rounded ${idx === logs.length - 1 ? 'bg-cyan-500/10 text-cyan-400' : 'text-gray-400'}`
+                  },
+                    React.createElement('span', { className: "text-gray-600 mr-3" }, '[' + String(idx + 1).padStart(2, '0') + ']'),
+                    log
+                  )
+                )
+              )
+            ),
+            // Widget 5: Quick Stats Grid
+            React.createElement('div', { className: "col-span-12 lg:col-span-6 grid grid-cols-3 gap-4" },
+              React.createElement('div', { className: "bg-slate-900 border border-slate-800 rounded-md p-4" },
+                React.createElement('div', { className: "flex items-center justify-between mb-2" },
+                  React.createElement('div', { className: "w-8 h-8 bg-emerald-500/20 rounded-md flex items-center justify-center" },
+                    React.createElement(CheckCircle2, { className: "w-5 h-5 text-emerald-400" })
+                  )
+                ),
+                React.createElement('div', { className: "text-2xl font-bold text-white mb-1" }, '47'),
+                React.createElement('div', { className: "text-xs text-gray-500 uppercase tracking-wide" }, 'Successful')
+              ),
+              React.createElement('div', { className: "bg-slate-900 border border-slate-800 rounded-md p-4" },
+                React.createElement('div', { className: "flex items-center justify-between mb-2" },
+                  React.createElement('div', { className: "w-8 h-8 bg-red-500/20 rounded-md flex items-center justify-center" },
+                    React.createElement(XCircle, { className: "w-5 h-5 text-red-400" })
+                  )
+                ),
+                React.createElement('div', { className: "text-2xl font-bold text-white mb-1" }, '3'),
+                React.createElement('div', { className: "text-xs text-gray-500 uppercase tracking-wide" }, 'Failed')
+              ),
+              React.createElement('div', { className: "bg-slate-900 border border-slate-800 rounded-md p-4" },
+                React.createElement('div', { className: "flex items-center justify-between mb-2" },
+                  React.createElement('div', { className: "w-8 h-8 bg-yellow-500/20 rounded-md flex items-center justify-center" },
+                    React.createElement(Clock, { className: "w-5 h-5 text-yellow-400" })
+                  )
+                ),
+                React.createElement('div', { className: "text-2xl font-bold text-white mb-1" }, '2'),
+                React.createElement('div', { className: "text-xs text-gray-500 uppercase tracking-wide" }, 'Running')
+              )
+            )
+          )
+        )
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(CICDDashboard));
+  </script>
+</body>
+</html>
