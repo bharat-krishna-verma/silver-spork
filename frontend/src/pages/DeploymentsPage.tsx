@@ -3,8 +3,9 @@ import { RefreshCw, Github, GitlabIcon as GitLab, Search, ChevronLeft, ChevronRi
 import { useSearchParams } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import axios from 'axios';
+import { useAuth } from '@clerk/clerk-react';
 import { UnifiedDeployment, DeploymentsAPIResponse } from '../types/deployment.types';
-import { MOCK_DEPLOYMENTS } from '../constants/mockDeployments';
+
 import { useEventStream } from '../hooks/useEventStream';
 
 /**
@@ -15,10 +16,11 @@ import { useEventStream } from '../hooks/useEventStream';
  */
 
 const DeploymentsPage: React.FC = () => {
+    const { getToken } = useAuth();
     const [deployments, setDeployments] = useState<UnifiedDeployment[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [useMock, setUseMock] = useState(true);
+    const [useMock, setUseMock] = useState(false);
     const [sources, setSources] = useState({ github: 0, gitlab: 0 });
 
     const [searchParams, setSearchParams] = useSearchParams();
@@ -51,11 +53,12 @@ const DeploymentsPage: React.FC = () => {
         setError(null);
 
         try {
+            const token = await getToken();
             const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
             const response = await axios.get<DeploymentsAPIResponse>(
                 `${apiUrl}/api/deployments`,
                 {
-                    params: { useMock }, // Use state value — not hardcoded true
+                    headers: { Authorization: `Bearer ${token}` },
                 }
             );
 
@@ -72,13 +75,8 @@ const DeploymentsPage: React.FC = () => {
             }
         } catch (err: any) {
             console.error('Error fetching deployments:', err);
-            setError('Failed to fetch deployments. Using mock data.');
-            // Fallback to mock data
-            setDeployments(MOCK_DEPLOYMENTS);
-            setSources({
-                github: MOCK_DEPLOYMENTS.filter(d => d.provider === 'github').length,
-                gitlab: MOCK_DEPLOYMENTS.filter(d => d.provider === 'gitlab').length,
-            });
+            const message = err?.response?.data?.error || err?.message || 'Unknown error';
+            setError(`Failed to fetch deployments: ${message}`);
         } finally {
             setLoading(false);
         }

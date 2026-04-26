@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
+import { prisma, isDbError } from '../lib/prisma';
 
 export class SearchController {
     /**
@@ -69,6 +69,11 @@ export class SearchController {
 
             res.json({ success: true, data: { pipelines, deployments, projects } });
         } catch (error: any) {
+            if (isDbError(error)) {
+                console.warn('DB unavailable in search — returning empty results');
+                res.json({ success: true, data: { pipelines: [], deployments: [], projects: [] } });
+                return;
+            }
             console.error('Search error:', error);
             res.status(500).json({ success: false, error: 'Database search failed' });
         }

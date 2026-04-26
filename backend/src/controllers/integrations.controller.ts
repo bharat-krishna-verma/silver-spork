@@ -4,7 +4,7 @@ import {
     getIntegrationsForUser,
     disconnectIntegration,
 } from '../services/oauth-token.service';
-import { prisma } from '../lib/prisma';
+import { prisma, isDbError } from '../lib/prisma';
 
 /**
  * Integrations Controller
@@ -77,7 +77,16 @@ export class IntegrationsController {
             const clerkUserId  = req.auth!.userId;
 
             // Verify ownership before deleting
-            const user = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            let user: any = null;
+            try {
+                user = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            } catch (dbErr) {
+                if (isDbError(dbErr)) {
+                    res.status(503).json({ success: false, error: 'Database temporarily unavailable' });
+                    return;
+                }
+                throw dbErr;
+            }
             if (!user) {
                 res.status(404).json({ success: false, error: 'User not found' });
                 return;
@@ -111,7 +120,16 @@ export class IntegrationsController {
             const { id }      = req.params;
             const clerkUserId = req.auth!.userId;
 
-            const user = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            let user: any = null;
+            try {
+                user = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            } catch (dbErr) {
+                if (isDbError(dbErr)) {
+                    res.status(503).json({ success: false, error: 'Database temporarily unavailable' });
+                    return;
+                }
+                throw dbErr;
+            }
             if (!user) {
                 res.status(404).json({ success: false, error: 'User not found' });
                 return;

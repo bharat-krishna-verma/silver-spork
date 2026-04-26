@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { prisma }                          from '../lib/prisma';
-import { syncGitHubMonitoredProject }      from '../services/github-pipelines.service';
+import { prisma, isDbError }               from '../lib/prisma';
+import { syncGitHubMonitoredProject, syncGitHubDeployments } from '../services/github-pipelines.service';
 import { syncGitLabMonitoredProject }      from '../services/gitlab-pipelines.service';
 import { syncBitbucketMonitoredProject } from '../services/bitbucket-pipelines.service';
 import { Provider } from '@prisma/client';
@@ -26,7 +26,17 @@ export class PipelinesController {
     static async getPipelines(req: Request, res: Response): Promise<void> {
         try {
             const clerkUserId = req.auth!.userId;
-            const user = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            let user: any = null;
+            try {
+                user = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            } catch (dbErr) {
+                if (isDbError(dbErr)) {
+                    console.warn('DB unavailable in getPipelines — returning empty list');
+                    res.json({ success: true, data: [], message: 'Database temporarily unavailable' });
+                    return;
+                }
+                throw dbErr;
+            }
 
             if (!user) {
                 res.json({ success: true, data: [], message: 'User not found in DB' });
@@ -58,6 +68,11 @@ export class PipelinesController {
 
             res.json({ success: true, data: pipelines });
         } catch (error: any) {
+            if (isDbError(error)) {
+                console.warn('DB unavailable in getPipelines — returning empty list');
+                res.json({ success: true, data: [], message: 'Database temporarily unavailable' });
+                return;
+            }
             console.error('Error fetching pipelines:', error);
             res.status(500).json({ success: false, error: 'Failed to fetch pipelines' });
         }
@@ -71,7 +86,16 @@ export class PipelinesController {
         try {
             const { id }      = req.params;
             const clerkUserId = req.auth!.userId;
-            const user        = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            let user: any = null;
+            try {
+                user = await prisma.user.findUnique({ where: { clerkId: clerkUserId } });
+            } catch (dbErr) {
+                if (isDbError(dbErr)) {
+                    res.status(503).json({ success: false, error: 'Database temporarily unavailable' });
+                    return;
+                }
+                throw dbErr;
+            }
 
             if (!user) {
                 res.status(404).json({ success: false, error: 'User not found' });
@@ -97,6 +121,10 @@ export class PipelinesController {
 
             res.json({ success: true, data: pipeline });
         } catch (error: any) {
+            if (isDbError(error)) {
+                res.status(503).json({ success: false, error: 'Database temporarily unavailable' });
+                return;
+            }
             console.error('Error fetching pipeline:', error);
             res.status(500).json({ success: false, error: 'Failed to fetch pipeline' });
         }
@@ -150,6 +178,10 @@ export class PipelinesController {
                 },
             });
         } catch (error: any) {
+            if (isDbError(error)) {
+                res.json({ success: true, data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 }, message: 'Database temporarily unavailable' });
+                return;
+            }
             console.error('Error fetching pipeline runs:', error);
             res.status(500).json({ success: false, error: 'Failed to fetch pipeline runs' });
         }
@@ -190,6 +222,10 @@ export class PipelinesController {
 
             res.json({ success: true, data: { ...run, pipeline } });
         } catch (error: any) {
+            if (isDbError(error)) {
+                res.status(503).json({ success: false, error: 'Database temporarily unavailable' });
+                return;
+            }
             console.error('Error fetching run:', error);
             res.status(500).json({ success: false, error: 'Failed to fetch run' });
         }
@@ -222,6 +258,10 @@ export class PipelinesController {
                 data:    pipelines,
             });
         } catch (error: any) {
+            if (isDbError(error)) {
+                res.status(503).json({ success: false, error: 'Database temporarily unavailable — sync skipped' });
+                return;
+            }
             console.error('Sync error:', error);
             res.status(500).json({ success: false, error: error.message || 'Sync failed' });
         }
@@ -256,6 +296,8 @@ export class PipelinesController {
             try {
                 if (project.provider === 'GITHUB') {
                     await syncGitHubMonitoredProject(clerkUserId, project);
+                    // Also sync deployments so the Deployments page shows real data
+                    await syncGitHubDeployments(clerkUserId, project);
                     ghSynced++;
                 } else if (project.provider === 'GITLAB') {
                     await syncGitLabMonitoredProject(clerkUserId, project);
@@ -295,6 +337,10 @@ export class PipelinesController {
             await prisma.pipeline.delete({ where: { id, userId: user.id } });
             res.json({ success: true, message: 'Pipeline removed' });
         } catch (error: any) {
+            if (isDbError(error)) {
+                res.status(503).json({ success: false, error: 'Database temporarily unavailable' });
+                return;
+            }
             console.error('Error deleting pipeline:', error);
             res.status(500).json({ success: false, error: 'Failed to delete pipeline' });
         }

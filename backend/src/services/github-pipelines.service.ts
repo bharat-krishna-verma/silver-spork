@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { prisma } from '../lib/prisma';
-import { Provider, PipelineStatus } from '@prisma/client';
+import { Provider, PipelineStatus, DeploymentStatus } from '@prisma/client';
 import { decryptToken } from '../utils/crypto.util';
 
 // Inline type until IDE picks up regenerated Prisma client
@@ -124,4 +124,90 @@ export const syncGitHubMonitoredProject = async (
     }
 
     return { workflows: workflows.length, runs: runs.length };
+};
+
+/**
+ * Sync GitHub Deployments for a monitored project.
+ * Fetches the latest 30 deployments from the GitHub Deployments API
+ * and upserts them into the `deployment` table.
+ */
+export const syncGitHubDeployments = async (
+    clerkUserId: string,
+    project: MonitoredProject,
+): Promise<{ deployments: number }> => {
+    const token = await resolveGitHubToken(clerkUserId);
+    if (!token) {
+        console.warn('[GitHub] No token — skipping deployment sync');
+        return { deployments: 0 };
+    }
+
+    const h = HEADERS(token);
+    const [owner, repo] = project.fullName.split('/');
+
+    try {
+        // Fetch up to 30 recent deployments
+        const deplRes = await axios.get(
+            `${GITHUB_API}/repos/${owner}/${repo}/deployments?per_page=30`,
+            { headers: h },
+        );
+        const ghDeployments: any[] = deplRes.data ?? [];
+
+        let synced = 0;
+        for (const dep of ghDeployments) {
+            // Fetch the latest deployment status
+            let status: DeploymentStatus = DeploymentStatus.PENDING;
+            let targetUrl: string | null = null;
+            let deployedBy: string | null = dep.creator?.login ?? null;
+            let statusTimestamp = new Date(dep.created_at);
+
+            try {
+                const statusRes = await axios.get(
+                    `${GITHUB_API}/repos/${owner}/${repo}/deployments/${dep.id}/statuses?per_page=1`,
+                    { headers: h },
+                );
+                const latest = statusRes.data[0];
+                if (latest) {
+                    if (latest.state === 'success')                         status = DeploymentStatus.SUCCESS;
+                    else if (['failure', 'error'].includes(latest.state))   status = DeploymentStatus.FAILURE;
+                    else if (latest.state === 'in_progress')                status = DeploymentStatus.PENDING;
+                    targetUrl      = latest.target_url || latest.log_url || null;
+                    deployedBy     = latest.creator?.login ?? deployedBy;
+                    statusTimestamp = new Date(latest.created_at);
+                }
+            } catch {
+                // status stays PENDING if statuses endpoint fails
+            }
+
+            await prisma.deployment.upsert({
+                where: {
+                    integrationId_externalId: {
+                        integrationId: project.integrationId,
+                        externalId:    String(dep.id),
+                    },
+                },
+                update: { status, timestamp: statusTimestamp, url: targetUrl ?? undefined },
+                create: {
+                    userId:        project.userId,
+                    integrationId: project.integrationId,
+                    externalId:    String(dep.id),
+                    provider:      Provider.GITHUB,
+                    projectName:   repo,
+                    environment:   dep.environment || 'production',
+                    status,
+                    commitHash:    dep.sha ? dep.sha.slice(0, 7) : 'unknown',
+                    branch:        dep.ref || project.defaultBranch,
+                    deployedBy,
+                    url:           targetUrl,
+                    timestamp:     statusTimestamp,
+                },
+            });
+            synced++;
+        }
+
+        console.log(`[GitHub] Synced ${synced} deployments for ${project.fullName}`);
+        return { deployments: synced };
+    } catch (err: any) {
+        console.warn(`[GitHub] Deployment sync failed for ${project.fullName}:`, err?.message);
+        return { deployments: 0 };
+    }
 };

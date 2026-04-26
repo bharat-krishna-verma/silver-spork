@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
+import { prisma, isDbError } from '../lib/prisma';
 
 /**
  * NotificationsController
@@ -118,6 +118,11 @@ export class NotificationsController {
                 unreadCount: notifications.length,
             });
         } catch (error: any) {
+            if (isDbError(error)) {
+                console.warn('DB unavailable in getNotifications — returning empty list');
+                res.json({ success: true, data: [], unreadCount: 0, message: 'Database temporarily unavailable' });
+                return;
+            }
             console.error('Error fetching notifications:', error);
             res.status(500).json({ success: false, error: 'Failed to fetch notifications' });
         }

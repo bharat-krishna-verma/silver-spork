@@ -94,16 +94,20 @@ export const requireAuth = async (
                 sessionId: decoded.sid as string,
             };
 
-            // Auto-upsert user into the DB in case the webhook was missed
-            await prisma.user.upsert({
-                where: { clerkId: decoded.sub },
-                update: {}, // DO NOTHING if exists
-                create: { clerkId: decoded.sub, email: '', firstName: '', lastName: '' },
-            });
+            // Auto-upsert user into the DB — non-fatal if DB is unreachable
+            try {
+                await prisma.user.upsert({
+                    where: { clerkId: decoded.sub },
+                    update: {},
+                    create: { clerkId: decoded.sub, email: '', firstName: '', lastName: '' },
+                });
+            } catch (dbError: any) {
+                console.warn('DB upsert failed (non-fatal):', dbError?.message);
+            }
 
             next();
         } catch (clerkError: any) {
-            console.error('Clerk verification error:', clerkError);
+            console.error('Clerk token verification error:', clerkError?.message);
             res.status(401).json({
                 error: 'Unauthorized',
                 message: 'Token verification failed',

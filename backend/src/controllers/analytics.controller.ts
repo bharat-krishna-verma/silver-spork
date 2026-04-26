@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
+import { prisma, isDbError } from '../lib/prisma';
 
 export class AnalyticsController {
     /**
@@ -175,6 +175,29 @@ export class AnalyticsController {
                 }
             });
         } catch (error: any) {
+            if (isDbError(error)) {
+                console.warn('DB unavailable in analytics — returning empty metrics');
+                const emptyBreakdown = [{ name: 'NO DATA', value: 1, color: '#334155' }];
+                const emptyFreq = { today: [], last7Days: [], last14Days: [] };
+                res.json({
+                    success: true,
+                    data: {
+                        buildComparison: [
+                            { period: 'Today', count: 0 },
+                            { period: 'Last 7 Days', count: 0 },
+                            { period: 'Last 14 Days', count: 0 },
+                        ],
+                        buildBreakdown: emptyBreakdown,
+                        recentBuilds: [],
+                        recentCommits: [],
+                        buildFrequency: emptyFreq,
+                        buildDuration: emptyFreq,
+                        longestBuilds: [],
+                    },
+                    message: 'Database temporarily unavailable',
+                });
+                return;
+            }
             console.error('Error fetching analytics:', error);
             res.status(500).json({ success: false, error: 'Failed to fetch analytics metrics' });
         }

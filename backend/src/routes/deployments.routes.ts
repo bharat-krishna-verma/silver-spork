@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { DeploymentsController } from '../controllers/deployments.controller';
-import { optionalAuth } from '../middleware/auth.middleware';
+import { requireAuth } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -11,9 +11,9 @@ const router = Router();
  */
 
 // GET /api/deployments - Get all deployments from all providers
-router.get('/', optionalAuth, DeploymentsController.getDeployments);
+router.get('/', requireAuth, DeploymentsController.getDeployments);
 
 // GET /api/deployments/:provider - Get deployments from specific provider
-router.get('/:provider', optionalAuth, DeploymentsController.getDeploymentsByProvider);
+router.get('/:provider', requireAuth, DeploymentsController.getDeploymentsByProvider);
 
 export default router;
